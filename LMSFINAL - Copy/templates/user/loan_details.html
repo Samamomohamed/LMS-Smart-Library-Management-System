@@ -1,0 +1,157 @@
+{% extends "user/base.html" %} {% block title %}Loan Details{% endblock %} {%
+block content %}
+<div class="row mt-4">
+  <div class="col-md-4">
+    <img
+    src="{{ url_for('static', filename=book.cover_image.replace('static/', '')) }}"
+    class="img-fluid rounded"
+      alt="Book Cover"
+    />
+  </div>
+  <div class="col-md-8">
+    <h2>{{ book.title if book else 'Unknown Book' }}</h2>
+    <p><strong>Author:</strong> {{ book.author if book else '' }}</p>
+    <p>
+      <strong>Issued Date:</strong> {{ loan.checkout_date.strftime('%Y-%m-%d')
+      if loan.checkout_date else '' }}
+    </p>
+    <p>
+      <strong>Due Date:</strong>
+      <span id="dueDate"
+        >{{ loan.due_date.strftime('%Y-%m-%d') if loan.due_date else '' }}</span
+      >
+    </p>
+    <p>
+      <strong>Renewals Used:</strong> {{ loan.renewals_used if
+      loan.renewals_used is defined else 0 }}/2
+    </p>
+    <p>
+      <strong>Status:</strong>
+      <span
+        class="badge bg-{{ 'success' if loan.status == 'active' else 'secondary' }}"
+        >{{ loan.status|capitalize }}</span
+      >
+    </p>
+    <p><strong>Fine:</strong> $0.00</p>
+    <div class="d-flex gap-2 mt-3">
+      <button
+        class="btn btn-primary"
+        id="renewBtn"
+        onclick="renewLoan({{ loan.loan_id }}, this)"
+      >
+        Renew
+      </button>
+      <button
+        class="btn btn-warning"
+        data-bs-toggle="modal"
+        data-bs-target="#issueReportModal"
+      >
+        Report Issue
+      </button>
+    </div>
+    <hr />
+    <h5>Loan History</h5>
+    <ul>
+      <li>
+        Issued: {{ loan.checkout_date.strftime('%Y-%m-%d') if loan.checkout_date
+        else '' }}
+      </li>
+      {% if loan.renewals_used is defined and loan.renewals_used > 0 %}
+      <li>
+        Renewed: {{ loan.due_date.strftime('%Y-%m-%d') if loan.due_date else ''
+        }}
+      </li>
+      {% endif %}
+    </ul>
+  </div>
+</div>
+<!-- Issue Report Modal -->
+<div
+  class="modal fade"
+  id="issueReportModal"
+  tabindex="-1"
+  aria-labelledby="issueReportModalLabel"
+  aria-hidden="true"
+>
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="issueReportModalLabel">Report Issue</h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Close"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label for="issueType" class="form-label">Issue Type</label>
+          <select class="form-select" id="issueType">
+            <option>Lost book</option>
+            <option>Damaged</option>
+            <option>Extension request</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label for="issueNotes" class="form-label">Additional notes</label>
+          <textarea class="form-control" id="issueNotes" rows="3"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-warning" id="submitIssueBtn">
+          Submit
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  function renewLoan(loanId, btn) {
+    btn.disabled = true;
+    fetch(`/user/loan/${loanId}/renew`, { method: "POST" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          btn.textContent = "Renewed!";
+          btn.classList.remove("btn-primary");
+          btn.classList.add("btn-success");
+          document.getElementById("dueDate").textContent = data.new_due_date;
+          showToast("Loan renewed!", 'success');
+        } else {
+          btn.disabled = false;
+          showToast(data.message || "Could not renew loan.", 'danger');
+        }
+      })
+      .catch(() => {
+        btn.disabled = false;
+        showToast("Error renewing loan.", 'danger');
+      });
+  }
+
+  document.getElementById('submitIssueBtn').onclick = function() {
+    const issueType = document.getElementById('issueType').value;
+    const notes = document.getElementById('issueNotes').value;
+    const loanId = {{ loan.loan_id }};
+    fetch(`/user/loan/${loanId}/report-issue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ issue_type: issueType, notes: notes })
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        showToast('Issue reported!', 'success');
+        const modal = bootstrap.Modal.getInstance(document.getElementById('issueReportModal'));
+        modal.hide();
+      } else {
+        showToast(data.message || 'Could not report issue.', 'danger');
+      }
+    })
+    .catch(() => showToast('Error reporting issue.', 'danger'));
+  };
+</script>
+{% endblock %}

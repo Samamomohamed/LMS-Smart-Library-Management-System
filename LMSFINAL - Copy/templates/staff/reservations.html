@@ -1,0 +1,282 @@
+{% extends "staff/base.html" %}
+{% block title %}
+Manage Reservations
+{% endblock %}
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2 class="mb-4">Manage Reservations</h2>
+  </div>
+</div>
+
+<!-- Pending Reservations -->
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">Pending Reservations</h5>
+    <div class="btn-group">
+      <button
+        class="btn btn-sm btn-outline-primary"
+        onclick="fetchAndRenderReservations()"
+      >
+        <i class="fas fa-sync"></i> Refresh
+      </button>
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        onclick="window.location='/staff/export/pending_reservations'"
+      >
+        <i class="fas fa-download"></i> Export
+      </button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-hover" id="pendingReservationsTable">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Book</th>
+            <th>Request Date</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for reservation in pending_reservations %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center">
+                <div>
+                  <div>{{ reservation.user.name }}</div>
+                  <small class="text-muted">{{ reservation.user.email }}</small>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="d-flex align-items-center">
+                <img
+                  src="{{ url_for('static', filename=reservation.book.cover_image.replace('static/', '')) }}"
+                  alt="Book Cover"
+                  class="me-2"
+                  width="32"
+                />
+                <div>
+                  <div>{{ reservation.book.title }}</div>
+                  <small class="text-muted">{{ reservation.book.author }}</small>
+                </div>
+              </div>
+            </td>
+            <td>{{ reservation.request_date }}</td>
+            <td>
+              <span class="badge bg-warning">Pending</span>
+            </td>
+            <td>
+              <div class="btn-group">
+                <button
+                  class="btn btn-sm btn-success"
+                  onclick="approveReservation({{ reservation.reservation_id }}, this)"
+                >
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button
+                  class="btn btn-sm btn-danger"
+                  onclick="rejectReservation({{ reservation.reservation_id }}, this)"
+                >
+                  <i class="fas fa-times"></i> Deny
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Approved Reservations -->
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">Approved Reservations</h5>
+    <div class="btn-group">
+      <button
+        class="btn btn-sm btn-outline-primary"
+        onclick="fetchAndRenderReservations()"
+      >
+        <i class="fas fa-sync"></i> Refresh
+      </button>
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        onclick="window.location='/staff/export/approved_reservations'"
+      >
+        <i class="fas fa-download"></i> Export
+      </button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="mb-3">
+      <div class="btn-group">
+        <button
+          class="btn btn-outline-primary active"
+          onclick="filterReservations('all')"
+        >
+          All
+        </button>
+        <button
+          class="btn btn-outline-warning"
+          onclick="filterReservations('expiring')"
+        >
+          Expiring Soon
+        </button>
+        <button
+          class="btn btn-outline-success"
+          onclick="filterReservations('picked')"
+        >
+          Picked Up
+        </button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover" id="approvedReservationsTable">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Book</th>
+            <th>Approval Date</th>
+            <th>Expiry</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for reservation in approved_reservations %}
+          <tr class="reservation-row" data-status="{{ reservation.status }}">
+            <td>
+              <div class="d-flex align-items-center">
+                <div>
+                  <div>{{ reservation.user.name }}</div>
+                  <small class="text-muted">{{ reservation.user.email }}</small>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="d-flex align-items-center">
+                <img
+                  src="{{ url_for('static', filename=reservation.book.cover_image.replace('static/', '')) }}"
+                  alt="Book Cover"
+                  class="me-2"
+                  width="32"
+                />
+                <div>
+                  <div>{{ reservation.book.title }}</div>
+                  <small class="text-muted">{{ reservation.book.author }}</small>
+                </div>
+              </div>
+            </td>
+            <td>{{ reservation.approval_date }}</td>
+            <td>
+              {% if reservation.is_expiring_soon %}
+              <span class="text-danger">{{ reservation.expiry_date }}</span>
+              {% else %} {{ reservation.expiry_date }} {% endif %}
+            </td>
+            <td>
+              {% if reservation.status == 'picked_up' %}
+                <span class="badge bg-success">Picked Up</span>
+              {% else %}
+                <span class="badge bg-info">Ready for Pickup</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="btn-group">
+                <button class="btn btn-sm btn-success" onclick="markAsPickedUp({{ reservation.reservation_id }}, this)" {% if reservation.status == 'picked_up' %}disabled{% endif %}>
+                  <i class="fas fa-check"></i> Mark Picked Up
+                </button>
+                <button class="btn btn-sm btn-danger" onclick="cancelReservation({{ reservation.reservation_id }}, this)" {% if reservation.status == 'picked_up' %}disabled{% endif %}>
+                  <i class="fas fa-times"></i> Cancel
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Reject Reservation Modal -->
+<div class="modal fade" id="rejectModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Reject Reservation</h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <form id="rejectForm">
+          <div class="mb-3">
+            <label class="form-label">Reason</label>
+            <select class="form-select" id="rejectReason" required>
+              <option value="">Select a reason</option>
+              <option value="book_unavailable">Book is unavailable</option>
+              <option value="user_ineligible">User is not eligible</option>
+              <option value="duplicate">Duplicate reservation</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Additional Notes</label>
+            <textarea class="form-control" id="rejectNotes" rows="3"></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-danger">
+              Reject Reservation
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reservations.js') }}"></script>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .table th {
+    background-color: #f8f9fa;
+  }
+
+  .badge {
+    font-size: 0.875rem;
+  }
+
+  .btn-group .btn {
+    padding: 0.25rem 0.5rem;
+  }
+
+  .modal-header {
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+  }
+
+  .modal-footer {
+    background-color: #f8f9fa;
+    border-top: 1px solid #dee2e6;
+  }
+
+  .text-danger {
+    font-weight: bold;
+  }
+</style>
+{% endblock %}

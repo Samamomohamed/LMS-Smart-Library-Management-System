@@ -1,0 +1,308 @@
+{% extends "admin/base.html" %} {% block title %}System Settings{% endblock %}
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2>System Settings</h2>
+  </div>
+</div>
+
+<!-- Notification Settings -->
+<div class="row mb-4">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Notification Settings</h5>
+      </div>
+      <div class="card-body">
+        <form id="notificationSettingsForm">
+          <div class="mb-3">
+            <label class="form-label">Email Notifications</label>
+            <div class="form-check mb-2">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="emailDueDate"
+                {%
+                if
+                settings.email_due_date
+                %}checked{%
+                endif
+                %}
+              />
+              <label class="form-check-label" for="emailDueDate">
+                Due Date Reminders
+              </label>
+            </div>
+            <div class="form-check mb-2">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="emailOverdue"
+                {%
+                if
+                settings.email_overdue
+                %}checked{%
+                endif
+                %}
+              />
+              <label class="form-check-label" for="emailOverdue">
+                Overdue Notifications
+              </label>
+            </div>
+            <div class="form-check mb-2">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="emailFine"
+                {%
+                if
+                settings.email_fine
+                %}checked{%
+                endif
+                %}
+              />
+              <label class="form-check-label" for="emailFine">
+                Fine Notifications
+              </label>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">SMS Notifications</label>
+            <div class="form-check mb-2">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="smsDueDate"
+                {%
+                if
+                settings.sms_due_date
+                %}checked{%
+                endif
+                %}
+              />
+              <label class="form-check-label" for="smsDueDate">
+                Due Date Reminders
+              </label>
+            </div>
+            <div class="form-check mb-2">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="smsOverdue"
+                {%
+                if
+                settings.sms_overdue
+                %}checked{%
+                endif
+                %}
+              />
+              <label class="form-check-label" for="smsOverdue">
+                Overdue Notifications
+              </label>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="notificationTime" class="form-label"
+              >Notification Time</label
+            >
+            <input
+              type="time"
+              class="form-control"
+              id="notificationTime"
+              name="notification_time"
+              value="{{ settings.notification_time if settings and settings.notification_time else '' }}"
+            />
+            <small class="text-muted">Time of day to send notifications</small>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-primary"
+            onclick="saveNotificationSettings()"
+          >
+            Save Notification Settings
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">System Maintenance</h5>
+      </div>
+      <div class="card-body">
+        <div class="mb-4">
+          <h6>Database Backup</h6>
+          <p class="text-muted">Last backup: {{ last_backup_date }}</p>
+          <div class="d-flex gap-2">
+            <button
+              class="btn btn-primary"
+              onclick="window.location.href='/admin/download-logs'"
+            >
+              <i class="fas fa-download"></i> Create Backup
+            </button>
+            <button class="btn btn-outline-primary" onclick="scheduleBackup()">
+              <i class="fas fa-clock"></i> Schedule Backup
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <h6>Restore Backup</h6>
+          <div class="mb-3">
+            <input
+              type="file"
+              class="form-control"
+              id="backupFile"
+              accept=".sql,.backup"
+            />
+          </div>
+          <button class="btn btn-warning" onclick="restoreBackup()">
+            <i class="fas fa-upload"></i> Restore from Backup
+          </button>
+        </div>
+
+        <div class="mb-4">
+          <h6>System Logs</h6>
+          <div class="d-flex gap-2">
+            <button
+              class="btn btn-outline-secondary"
+              onclick="window.location.href='/admin/logs'"
+            >
+              <i class="fas fa-list"></i> View Logs
+            </button>
+            <button class="btn btn-outline-secondary" onclick="clearLogs()">
+              <i class="fas fa-trash"></i> Clear Logs
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- System Information -->
+<div class="card">
+  <div class="card-header">
+    <h5 class="card-title mb-0">System Information</h5>
+  </div>
+  <div class="card-body">
+    <div class="row">
+      <div class="col-md-6">
+        <table class="table">
+          <tr>
+            <th>System Version</th>
+            <td>{{ system_info.version }}</td>
+          </tr>
+          <tr>
+            <th>Database Version</th>
+            <td>{{ system_info.db_version }}</td>
+          </tr>
+          <tr>
+            <th>Last Update</th>
+            <td>{{ system_info.last_update }}</td>
+          </tr>
+        </table>
+      </div>
+      <div class="col-md-6">
+        <table class="table">
+          <tr>
+            <th>Server Status</th>
+            <td>
+              <span class="badge bg-success">Online</span>
+            </td>
+          </tr>
+          <tr>
+            <th>Database Status</th>
+            <td>
+              <span class="badge bg-success">Connected</span>
+            </td>
+          </tr>
+          <tr>
+            <th>Storage Usage</th>
+            <td>
+              <div class="progress">
+                <div
+                  class="progress-bar"
+                  role="progressbar"
+                  style="width: {{ system_info.storage_usage }}%"
+                  aria-valuenow="{{ system_info.storage_usage }}"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                >
+                  {{ system_info.storage_usage }}%
+                </div>
+              </div>
+            </td>
+          </tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  // Save Notification Settings
+  function saveNotificationSettings() {
+    const notifTime = document.getElementById("notificationTime").value;
+    const formData = new FormData();
+    formData.append("notification_time", notifTime);
+    fetch("/admin/save-notification-settings", {
+      method: "POST",
+      body: formData,
+    })
+      .then((res) => res.json())
+      .then((data) => alert(data.message));
+  }
+
+  // Create Backup
+  function createBackup() {
+    if (confirm("Are you sure you want to create a new backup?")) {
+      // Here you would typically make an API call to create a backup
+      console.log("Creating backup...");
+    }
+  }
+
+  // Schedule Backup
+  function scheduleBackup() {
+    // Here you would typically show a modal to schedule a backup
+    console.log("Opening backup schedule modal...");
+  }
+
+  // Restore Backup
+  function restoreBackup() {
+    const fileInput = document.getElementById("backupFile");
+    if (!fileInput.files.length) {
+      alert("Please select a backup file first.");
+      return;
+    }
+
+    if (
+      confirm(
+        "Are you sure you want to restore from this backup? This will overwrite current data."
+      )
+    ) {
+      // Here you would typically make an API call to restore the backup
+      console.log("Restoring from backup...");
+    }
+  }
+
+  // View Logs
+  function viewLogs() {
+    // Here you would typically show a modal with system logs
+    console.log("Opening logs viewer...");
+  }
+
+  // Clear Logs
+  function clearLogs() {
+    if (confirm("Are you sure you want to clear all system logs?")) {
+      // Here you would typically make an API call to clear logs
+      console.log("Clearing logs...");
+    }
+  }
+</script>
+{% endblock %}

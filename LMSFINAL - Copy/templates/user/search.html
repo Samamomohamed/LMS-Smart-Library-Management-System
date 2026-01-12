@@ -1,0 +1,268 @@
+{% extends "user/base.html" %} {% block title %}Search & Borrow Books{% endblock
+%} {% block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2>Search & Borrow Books</h2>
+  </div>
+</div>
+<form method="get" class="row mb-3">
+  <div class="col-md-3">
+    <select class="form-select mb-2" id="categoryFilter" name="category">
+      <option value="">All Categories</option>
+      {% for genre in genres %}
+      <option value="{{ genre.genre_id }}" {% if request.args.get('category') == genre.genre_id|string %}selected{% endif %}>{{ genre.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3">
+    <select class="form-select mb-2" id="statusFilter" name="status">
+      <option value="">All Status</option>
+      <option value="available" {% if request.args.get('status') == 'available' %}selected{% endif %}>Available</option>
+      <option value="unavailable" {% if request.args.get('status') == 'unavailable' %}selected{% endif %}>Unavailable</option>
+    </select>
+  </div>
+  <div class="col-md-3">
+    <input
+      type="text"
+      class="form-control mb-2"
+      id="searchInput"
+      name="q"
+      placeholder="Search by title, author, or ISBN"
+      value="{{ request.args.get('q', '') }}"
+    />
+  </div>
+</form>
+<div class="row" id="booksContainer">
+  {% for item in books %} {% set book = item.book %}
+  <div
+    class="col-md-4 mb-4 book-card"
+    data-genre-id="{{ book.genre_id }}"
+    data-status="{{ 'available' if item.available_copies > 0 else 'unavailable' }}"
+  >
+    <div class="card h-100">
+      <img
+        src="{{ url_for('static', filename=book.cover_image.replace('static/', '')) }}"
+        class="card-img-top"
+        alt="Book Cover"
+        style="height: 250px; object-fit: cover"
+      />
+      <div class="card-body">
+        <h5 class="card-title">{{ book.title }}</h5>
+        <p class="card-text">{{ book.author }}</p>
+        <span class="badge bg-info mb-2"
+          >{{ book.genre.name if book.genre else 'No Category' }}</span
+        >
+        <span
+          class="badge bg-{{ 'success' if item.available_copies > 0 else 'secondary' }} mb-2"
+          >{{ 'Available' if item.available_copies > 0 else 'Unavailable'
+          }}</span
+        >
+        <span class="badge bg-secondary mb-2"
+          >Copies: {{ item.available_copies }}/{{ item.total_copies }}</span
+        >
+        <div class="d-grid gap-2">
+          {% if item.available_copies > 0 %}
+          <button
+            class="btn btn-primary"
+            onclick="borrowBook({{ book.book_id }}, this)"
+          >
+            Borrow
+          </button>
+          {% else %}
+          <button
+            class="btn btn-warning"
+            onclick="reserveBook({{ book.book_id }}, this)"
+          >
+            Reserve
+          </button>
+          {% endif %}
+          <a
+            href="{{ url_for('user_book_details', book_id=book.book_id) }}"
+            class="btn btn-outline-secondary"
+            >View Details</a
+          >
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<script>
+  // Simple client-side filtering
+  const categoryFilter = document.getElementById("categoryFilter");
+  const statusFilter = document.getElementById("statusFilter");
+  const searchInput = document.getElementById("searchInput");
+  const bookCards = document.querySelectorAll(".book-card");
+  function filterBooks() {
+    const cat = categoryFilter.value;
+    const status = statusFilter.value;
+    const search = searchInput.value.toLowerCase();
+    bookCards.forEach((card) => {
+      const matchesCat = !cat || card.getAttribute("data-genre-id") === cat;
+      const matchesStatus =
+        !status || card.getAttribute("data-status") === status;
+      const text = card.textContent.toLowerCase();
+      const matchesSearch = !search || text.includes(search);
+      card.style.display =
+        matchesCat && matchesStatus && matchesSearch ? "" : "none";
+    });
+  }
+  categoryFilter.addEventListener("change", filterBooks);
+  statusFilter.addEventListener("change", filterBooks);
+  searchInput.addEventListener("input", filterBooks);
+
+  function borrowBook(bookId, btn) {
+    btn.disabled = true;
+    fetch(`/user/borrow/${bookId}`, { method: "POST" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          // Update badge
+          const card = btn.closest(".book-card");
+          const copiesBadge = card.querySelector(".badge.bg-secondary");
+          const statusBadge = card.querySelector(
+            ".badge.bg-success, .badge.bg-secondary"
+          );
+          // Parse the current total copies from the badge text
+          const totalCopies = parseInt(
+            (copiesBadge.textContent.match(/\/(\d+)/) || [])[1] || "0"
+          );
+          copiesBadge.textContent = `Copies: ${data.available_copies}/${totalCopies}`;
+          if (data.available_copies > 0) {
+            statusBadge.textContent = "Available";
+            statusBadge.className = "badge bg-success mb-2";
+            btn.textContent = "Borrowed!";
+            btn.classList.remove("btn-primary");
+            btn.classList.add("btn-success");
+            showToast("Book borrowed!", "success");
+          } else {
+            statusBadge.textContent = "Unavailable";
+            statusBadge.className = "badge bg-secondary mb-2";
+            // Switch to Reserve button
+            btn.textContent = "Reserve";
+            btn.className = "btn btn-warning";
+            btn.disabled = false;
+            btn.onclick = function () {
+              reserveBook(bookId, btn);
+            };
+          }
+        } else {
+          btn.disabled = false;
+          showToast(data.message || "Could not borrow book.", "danger");
+        }
+      })
+      .catch(() => {
+        btn.disabled = false;
+        showToast("An error occurred. Please try again.", "danger");
+      });
+  }
+
+  function reserveBook(bookId, btn) {
+    btn.disabled = true;
+    fetch(`/user/reserve/${bookId}`, { method: "POST" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          btn.textContent = "Reserved!";
+          btn.classList.remove("btn-warning");
+          btn.classList.add("btn-success");
+          showToast("Book reserved!", "success");
+        } else {
+          btn.disabled = false;
+          showToast(data.message || "Could not reserve book.", "danger");
+        }
+      })
+      .catch(() => {
+        btn.disabled = false;
+        showToast("Error reserving book.", "danger");
+      });
+  }
+</script>
+<!-- Confirm Borrow Modal -->
+<div
+  class="modal fade"
+  id="confirmBorrowModal"
+  tabindex="-1"
+  aria-labelledby="confirmBorrowModalLabel"
+  aria-hidden="true"
+>
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="confirmBorrowModalLabel">Confirm Borrow</h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Close"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Book:</strong> The Great Gatsby</p>
+        <p><strong>Due date:</strong> 20 June 2024</p>
+        <div class="form-check mb-3">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="agreeReturn"
+            required
+          />
+          <label class="form-check-label" for="agreeReturn"
+            >I agree to return on time</label
+          >
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary">Confirm Borrow</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Reservation Modal -->
+<div
+  class="modal fade"
+  id="reservationModal"
+  tabindex="-1"
+  aria-labelledby="reservationModalLabel"
+  aria-hidden="true"
+>
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="reservationModalLabel">Reserve Book</h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Close"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="notifyMe" />
+          <label class="form-check-label" for="notifyMe"
+            >Notify me when available</label
+          >
+        </div>
+        <div class="mb-3">
+          <label for="maxWait" class="form-label">Max wait time</label>
+          <select class="form-select" id="maxWait">
+            <option>7 days</option>
+            <option>14 days</option>
+            <option>30 days</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-warning">Reserve</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,320 @@
+{% extends "admin/base.html" %} {% block title %}Fines & Policies{% endblock %}
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2>Fines & Policies</h2>
+  </div>
+</div>
+
+<!-- Fine Rules -->
+<div class="row mb-4">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Fine Rules</h5>
+      </div>
+      <div class="card-body">
+        <form id="fineRulesForm">
+          <div class="mb-3">
+            <label for="lateReturnFee" class="form-label"
+              >Late Return Fee (per day)</label
+            >
+            <div class="input-group">
+              <span class="input-group-text">$</span>
+              <input
+                type="number"
+                class="form-control"
+                id="lateReturnFee"
+                name="late_return_fee"
+                value="{{ fine_rules.late_return_fee if fine_rules else '' }}"
+                step="0.01"
+                min="0"
+                required
+              />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="lostBookPenalty" class="form-label"
+              >Lost/Damaged Book Penalty</label
+            >
+            <div class="input-group">
+              <span class="input-group-text">$</span>
+              <input
+                type="number"
+                class="form-control"
+                id="lostBookPenalty"
+                name="lost_book_penalty"
+                value="{{ fine_rules.lost_book_penalty if fine_rules else '' }}"
+                step="0.01"
+                min="0"
+                required
+              />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="maxFineAmount" class="form-label"
+              >Maximum Fine Amount</label
+            >
+            <div class="input-group">
+              <span class="input-group-text">$</span>
+              <input
+                type="number"
+                class="form-control"
+                id="maxFineAmount"
+                name="max_fine_amount"
+                value="{{ fine_rules.max_fine_amount if fine_rules else '' }}"
+                step="0.01"
+                min="0"
+                required
+              />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="gracePeriod" class="form-label"
+              >Grace Period (days)</label
+            >
+            <input
+              type="number"
+              class="form-control"
+              id="gracePeriod"
+              name="grace_period"
+              value="{{ fine_rules.grace_period if fine_rules else '' }}"
+              min="0"
+              required
+            />
+          </div>
+          <button
+            type="button"
+            class="btn btn-primary"
+            onclick="saveFineRules()"
+          >
+            Save Rules
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Fine Statistics</h5>
+      </div>
+      <div class="card-body">
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <div class="card bg-primary text-white">
+              <div class="card-body">
+                <h6 class="card-title">Total Fines Collected</h6>
+                <h3 class="mb-0">${{ total_fines_collected }}</h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6 mb-3">
+            <div class="card bg-warning text-white">
+              <div class="card-body">
+                <h6 class="card-title">Pending Fines</h6>
+                <h3 class="mb-0">${{ pending_fines }}</h3>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="mb-2 d-flex justify-content-end">
+          <select id="granularitySelector" class="form-select w-auto">
+            <option value="hour">Hour</option>
+            <option value="day" selected>Day</option>
+            <option value="week">Week</option>
+            <option value="month">Month</option>
+            <option value="year">Year</option>
+          </select>
+        </div>
+        <canvas id="finesChart" class="mt-3"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Fine Payment Logs -->
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="card-title mb-0">Fine Payment Logs</h5>
+    <div class="d-flex gap-2">
+      <input type="date" class="form-control" id="dateFilter" />
+      <button class="btn btn-outline-primary" onclick="exportFines()">
+        <i class="fas fa-download"></i> Export
+      </button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-hover">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>User</th>
+            <th>Book</th>
+            <th>Type</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fine in fines %}
+          <tr>
+            <td>{{ fine.date }}</td>
+            <td>{{ fine.user_name }}</td>
+            <td>{{ fine.book_title }}</td>
+            <td>{{ fine.type }}</td>
+            <td>${{ fine.amount }}</td>
+            <td>
+              <span
+                class="badge bg-{{ 'success' if fine.status == 'paid' else 'warning' }}"
+              >
+                {{ fine.status|title }}
+              </span>
+            </td>
+            <td>
+              {% if fine.status != 'paid' %}
+              <button
+                class="btn btn-sm btn-success"
+                onclick="markAsPaid({{ fine.id }})"
+              >
+                <i class="fas fa-check"></i> Mark as Paid
+              </button>
+              {% endif %}
+              <button
+                class="btn btn-sm btn-info"
+                onclick="viewDetails({{ fine.id }})"
+              >
+                <i class="fas fa-eye"></i>
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Fine Details Modal -->
+<div class="modal fade" id="fineDetailsModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Fine Details</h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <div id="fineDetails">
+          <!-- Fine details will be loaded here -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  // Save Fine Rules
+  function saveFineRules() {
+    const form = document.getElementById('fineRulesForm');
+    const formData = new FormData(form);
+    fetch('/admin/save-fine-rules', {
+      method: 'POST',
+      body: formData
+    })
+      .then(response => response.json())
+      .then(result => {
+        if (result.success) {
+          alert('Fine rules saved successfully!');
+        } else {
+          alert(result.message || 'Failed to save fine rules.');
+        }
+      })
+      .catch(() => alert('Error saving fine rules.'));
+  }
+
+  // Mark Fine as Paid
+  function markAsPaid(fineId) {
+    if (confirm('Are you sure you want to mark this fine as paid?')) {
+      // Here you would typically make an API call to update the fine status
+      console.log('Marking fine as paid:', fineId);
+    }
+  }
+
+  // View Fine Details
+  function viewDetails(fineId) {
+    // Here you would typically fetch fine details from the server
+    // For now, we'll just show the modal
+    const modal = new bootstrap.Modal(document.getElementById('fineDetailsModal'));
+    modal.show();
+  }
+
+  // Export Fines
+  function exportFines() {
+    // Here you would typically make an API call to export the fines data
+    console.log('Exporting fines data...');
+  }
+
+  // Date Filter
+  document.getElementById('dateFilter').addEventListener('change', function(e) {
+    const date = e.target.value;
+    // Here you would typically filter the fines table based on the selected date
+    console.log('Filtering by date:', date);
+  });
+
+  // Fines Chart
+  const finesDataByGranularity = {
+    "hour": ({{ fines_labels_hour|tojson }}),
+    "day": ({{ fines_labels_day|tojson }}),
+    "week": ({{ fines_labels_week|tojson }}),
+    "month": ({{ fines_labels_month|tojson }}),
+    "year": ({{ fines_labels_year|tojson }})
+  };
+  const finesAmountByGranularity = {
+    "hour": ({{ fines_data_hour|tojson }}),
+    "day": ({{ fines_data_day|tojson }}),
+    "week": ({{ fines_data_week|tojson }}),
+    "month": ({{ fines_data_month|tojson }}),
+    "year": ({{ fines_data_year|tojson }})
+  };
+  let currentGranularity = 'day';
+  const ctx = document.getElementById('finesChart').getContext('2d');
+  let finesChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: finesDataByGranularity[currentGranularity],
+      datasets: [{
+        label: 'Fines Collected',
+        data: finesAmountByGranularity[currentGranularity],
+        borderColor: 'rgb(75, 192, 192)',
+        tension: 0.1
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: {
+          beginAtZero: true
+        }
+      }
+    }
+  });
+  document.getElementById('granularitySelector').addEventListener('change', function() {
+    currentGranularity = this.value;
+    finesChart.data.labels = finesDataByGranularity[currentGranularity];
+    finesChart.data.datasets[0].data = finesAmountByGranularity[currentGranularity];
+    finesChart.update();
+  });
+</script>
+{% endblock %}

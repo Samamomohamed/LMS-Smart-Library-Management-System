@@ -1,0 +1,160 @@
+{% extends "user/base.html" %} {% block title %}My Loans{% endblock %} {% block
+content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2>My Loans</h2>
+  </div>
+</div>
+<div class="card mb-4">
+  <div class="card-header"><h5 class="mb-0">Active Loans</h5></div>
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-hover">
+        <thead>
+          <tr>
+            <th>Book</th>
+            <th>Due Date</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for loan in loans if loan.status == 'active' %}
+          <tr>
+            <td>
+              <img
+                src="{{ url_for('static', filename=loan.copy.book.cover_image.replace('static/', '')) }}"
+                width="40"
+                class="me-2 rounded"
+              />
+              {{ loan.copy.book.title if loan.copy and loan.copy.book else
+              'Unknown Book' }}
+            </td>
+            <td>
+              <span id="dueDate-{{ loan.loan_id }}"
+                >{{ loan.due_date.strftime('%Y-%m-%d') if loan.due_date else ''
+                }}</span
+              >
+            </td>
+            <td><span class="badge bg-success">On Time</span></td>
+            <td>
+              <button
+                class="btn btn-sm btn-primary"
+                data-bs-toggle="modal"
+                data-bs-target="#renewalModal"
+                onclick="setCurrentLoan({{ loan.loan_id }}, '{{ loan.due_date.strftime('%Y-%m-%d') if loan.due_date else '' }}')"
+              >
+                Renew
+              </button>
+              <a
+                href="{{ url_for('user_loan_details', loan_id=loan.loan_id) }}"
+                class="btn btn-sm btn-outline-secondary"
+                >View Details</a
+              >
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<div class="card mb-4">
+  <div class="card-header"><h5 class="mb-0">Borrowing History</h5></div>
+  <div class="card-body">
+    <ul class="list-group">
+      {% for loan in loans if loan.status == 'returned' %}
+      <li
+        class="list-group-item d-flex justify-content-between align-items-center"
+      >
+        {{ loan.copy.book.title if loan.copy and loan.copy.book else 'Unknown
+        Book' }}
+        <span class="text-muted"
+          >Returned: {{ loan.return_date.strftime('%Y-%m-%d') if
+          loan.return_date else '' }}</span
+        >
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+<!-- Renewal Modal -->
+<div
+  class="modal fade"
+  id="renewalModal"
+  tabindex="-1"
+  aria-labelledby="renewalModalLabel"
+  aria-hidden="true"
+>
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="renewalModalLabel">Renew Loan</h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Close"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <p>
+          <strong>Current due date:</strong> <span id="currentDueDate"></span>
+        </p>
+        <p><strong>New due date:</strong> <span id="newDueDate"></span></p>
+        <div class="mb-3">
+          <label for="renewReason" class="form-label">Reason for Renewal</label>
+          <select class="form-select" id="renewReason">
+            <option>Need more time</option>
+            <option>Research extension</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary" id="confirmRenewalBtn">
+          Confirm Renewal
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  let currentLoanId = null;
+  function setCurrentLoan(loanId, dueDate) {
+    currentLoanId = loanId;
+    document.getElementById("currentDueDate").textContent = dueDate;
+    // Calculate new due date (add 14 days)
+    if (dueDate) {
+      const dateObj = new Date(dueDate);
+      dateObj.setDate(dateObj.getDate() + 14);
+      const newDue = dateObj.toISOString().split("T")[0];
+      document.getElementById("newDueDate").textContent = newDue;
+    } else {
+      document.getElementById("newDueDate").textContent = "";
+    }
+  }
+  document.getElementById("confirmRenewalBtn").onclick = function () {
+    if (!currentLoanId) return;
+    fetch(`/user/loan/${currentLoanId}/renew`, { method: "POST" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          document.getElementById(`dueDate-${currentLoanId}`).textContent =
+            data.new_due_date;
+          const modal = bootstrap.Modal.getInstance(
+            document.getElementById("renewalModal")
+          );
+          modal.hide();
+          showToast("Loan renewed!", "success");
+        } else {
+          showToast(data.message || "Could not renew loan.", "danger");
+        }
+      })
+      .catch(() => showToast("Error renewing loan.", "danger"));
+  };
+</script>
+{% endblock %}

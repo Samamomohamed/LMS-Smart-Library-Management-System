@@ -1,0 +1,162 @@
+{% extends "user/base.html" %} {% block title %}Profile & Settings{% endblock %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-md-8">
+    <div class="card p-4 mb-4 shadow-sm">
+      <h4 class="mb-4 text-center">Edit Profile</h4>
+      <form
+        method="POST"
+        action="{{ url_for('user_edit_profile') }}"
+        enctype="multipart/form-data"
+        id="profileForm"
+      >
+        <div class="row mb-3 align-items-center">
+          <div class="col-md-4 text-center">
+            <div class="position-relative d-inline-block mb-2">
+              <img
+                id="avatarPreview"
+                src="{{ user.avatar_url if user.avatar_url else 'https://ui-avatars.com/api/?name=' ~ (user.first_name or '') ~ '+' ~ (user.last_name or '') ~ '&background=0D8ABC&color=fff' }}"
+                class="rounded-circle border"
+                width="100"
+                height="100"
+                alt="Profile Picture"
+              />
+              <label
+                for="avatarInput"
+                class="btn btn-sm btn-secondary position-absolute bottom-0 end-0 mb-1 me-1"
+                style="border-radius: 50%"
+              >
+                <i class="fas fa-camera"></i>
+                <input
+                  type="file"
+                  class="d-none"
+                  id="avatarInput"
+                  name="avatar"
+                  accept="image/*"
+                />
+              </label>
+            </div>
+          </div>
+          <div class="col-md-8">
+            <div class="mb-3">
+              <label for="name" class="form-label">Name</label>
+              <input
+                type="text"
+                class="form-control"
+                id="name"
+                name="name"
+                value="{{ user.first_name ~ ' ' ~ user.last_name if user.first_name or user.last_name else user.username }}"
+                required
+              />
+            </div>
+            <div class="mb-3">
+              <label for="email" class="form-label">Email</label>
+              <input
+                type="email"
+                class="form-control"
+                id="email"
+                name="email"
+                value="{{ user.email }}"
+                required
+              />
+            </div>
+            <div class="mb-3">
+              <label for="phone" class="form-label">Phone</label>
+              <input
+                type="text"
+                class="form-control"
+                id="phone"
+                name="phone"
+                value="{{ user.phone or '' }}"
+              />
+            </div>
+            <button type="submit" class="btn btn-primary w-100">
+              Save Changes
+            </button>
+            <div id="profileAlert" class="alert mt-3 d-none" role="alert"></div>
+          </div>
+        </div>
+      </form>
+      <a
+        href="{{ url_for('user_change_password_page') }}"
+        class="btn btn-outline-secondary w-100 mt-2"
+        >Change Password</a
+      >
+    </div>
+    <div class="card p-4 shadow-sm">
+      <h4 class="mb-3">Wishlist</h4>
+      <ul class="list-group">
+        {% for item in wishlist_items %}
+        <li
+          class="list-group-item d-flex justify-content-between align-items-center"
+        >
+          <span>{{ item.book.title if item.book else 'Unknown Book' }}</span>
+          <div>
+            <a
+              href="{{ url_for('user_book_details', book_id=item.book.book_id) }}"
+              class="btn btn-sm btn-primary"
+              >Borrow</a
+            >
+            <button
+              class="btn btn-sm btn-danger"
+              onclick="removeFromWishlist({{ item.wishlist_id }}, this)"
+            >
+              Remove
+            </button>
+          </div>
+        </li>
+        {% else %}
+        <li class="list-group-item">No wishlist items found.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  // Avatar preview
+  document
+    .getElementById("avatarInput")
+    ?.addEventListener("change", function (e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function (evt) {
+          document.getElementById("avatarPreview").src = evt.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+  // Profile save feedback
+  document
+    .getElementById("profileForm")
+    ?.addEventListener("submit", function (e) {
+      const alertDiv = document.getElementById("profileAlert");
+      alertDiv.classList.add("d-none");
+      alertDiv.classList.remove("alert-success", "alert-danger");
+      setTimeout(() => {
+        alertDiv.textContent = "Profile updated!";
+        alertDiv.classList.remove("d-none");
+        alertDiv.classList.add("alert-success");
+      }, 500); // Simulate quick feedback
+    });
+  // Wishlist remove
+  function removeFromWishlist(wishlistId, btn) {
+    if (
+      !confirm("Are you sure you want to remove this book from your wishlist?")
+    )
+      return;
+    fetch(`/user/wishlist/remove/${wishlistId}`, { method: "POST" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          btn.closest("li").remove();
+          alert("Removed from wishlist!");
+        } else {
+          alert(data.message || "Could not remove from wishlist.");
+        }
+      })
+      .catch(() => alert("Error removing from wishlist."));
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,217 @@
+{% extends "admin/base.html" %} {% block title %}Dashboard{% endblock %} {%
+block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2 class="mb-4">Dashboard Overview</h2>
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row">
+  <!-- Total Books -->
+  <div class="col-md-3">
+    <div class="card stat-card bg-primary text-white">
+      <div class="card-body">
+        <i class="fas fa-book"></i>
+        <div class="stat-value">{{ total_books }}</div>
+        <div class="stat-label">Total Books</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Loans -->
+  <div class="col-md-3">
+    <div class="card stat-card bg-success text-white">
+      <div class="card-body">
+        <i class="fas fa-hand-holding"></i>
+        <div class="stat-value">{{ active_loans }}</div>
+        <div class="stat-label">Active Loans</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overdue Books -->
+  <div class="col-md-3">
+    <div class="card stat-card bg-danger text-white">
+      <div class="card-body">
+        <i class="fas fa-exclamation-circle"></i>
+        <div class="stat-value">{{ overdue_books }}</div>
+        <div class="stat-label">Overdue Books</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Revenue from Fines -->
+  <div class="col-md-3">
+    <div class="card stat-card bg-warning text-white">
+      <div class="card-body">
+        <i class="fas fa-money-bill-wave"></i>
+        <div class="stat-value">${{ revenue_fines }}</div>
+        <div class="stat-label">Revenue from Fines</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mt-4">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Quick Actions</h5>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <a href="{{ url_for('books') }}" class="btn btn-primary w-100">
+              <i class="fas fa-plus-circle"></i> Add New Book
+            </a>
+          </div>
+          <div class="col-md-6">
+            <a href="{{ url_for('users') }}" class="btn btn-info w-100">
+              <i class="fas fa-users-cog"></i> Manage Users
+            </a>
+          </div>
+          <div class="col-md-6">
+            <a href="{{ url_for('reports') }}" class="btn btn-success w-100">
+              <i class="fas fa-chart-line"></i> View Reports
+            </a>
+          </div>
+          <div class="col-md-6">
+            <a href="{{ url_for('settings') }}" class="btn btn-dark w-100">
+              <i class="fas fa-cog"></i> System Settings
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Recent Activity</h5>
+      </div>
+      <div class="card-body">
+        <div class="activity-feed">
+          {% for activity in recent_activities %}
+          <div class="activity-item d-flex align-items-center mb-3">
+            <div class="activity-icon me-3">
+              <i class="fas {{ activity.icon }} fa-lg"></i>
+            </div>
+            <div class="activity-content">
+              <div class="activity-text">{{ activity.description }}</div>
+              <small class="text-muted">{{ activity.timestamp }}</small>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mt-4">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Most Borrowed Books</h5>
+      </div>
+      <div class="card-body">
+        <canvas id="borrowedBooksChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Fines Collected Over Time</h5>
+      </div>
+      <div class="card-body">
+        <div class="mb-2 d-flex justify-content-end">
+          <select id="granularitySelector" class="form-select w-auto">
+            <option value="hour">Hour</option>
+            <option value="day" selected>Day</option>
+            <option value="week">Week</option>
+            <option value="month">Month</option>
+            <option value="year">Year</option>
+          </select>
+        </div>
+        <canvas id="finesChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  // Most Borrowed Books Chart
+  const borrowedBooksCtx = document.getElementById('borrowedBooksChart').getContext('2d');
+  new Chart(borrowedBooksCtx, {
+      type: 'bar',
+      data: {
+          labels: {{ borrowed_books_labels|tojson }},
+          datasets: [{
+              label: 'Times Borrowed',
+              data: {{ borrowed_books_data|tojson }},
+              backgroundColor: 'rgba(54, 162, 235, 0.5)',
+              borderColor: 'rgba(54, 162, 235, 1)',
+              borderWidth: 1
+          }]
+      },
+      options: {
+          responsive: true,
+          scales: {
+              y: {
+                  beginAtZero: true
+              }
+          }
+      }
+  });
+
+  // Fines Collected Chart
+  const finesDataByGranularity = {
+    hour: {{ fines_labels_hour|tojson }},
+    day: {{ fines_labels_day|tojson }},
+    week: {{ fines_labels_week|tojson }},
+    month: {{ fines_labels_month|tojson }},
+    year: {{ fines_labels_year|tojson }}
+  };
+  const finesAmountByGranularity = {
+    hour: {{ fines_data_hour|tojson }},
+    day: {{ fines_data_day|tojson }},
+    week: {{ fines_data_week|tojson }},
+    month: {{ fines_data_month|tojson }},
+    year: {{ fines_data_year|tojson }}
+  };
+  let currentGranularity = 'day';
+  const finesCtx = document.getElementById('finesChart').getContext('2d');
+  let finesChart = new Chart(finesCtx, {
+      type: 'line',
+      data: {
+          labels: finesDataByGranularity[currentGranularity],
+          datasets: [{
+              label: 'Fines Collected ($)',
+              data: finesAmountByGranularity[currentGranularity],
+              fill: false,
+              borderColor: 'rgba(255, 159, 64, 1)',
+              tension: 0.1
+          }]
+      },
+      options: {
+          responsive: true,
+          scales: {
+              y: { beginAtZero: true }
+          }
+      }
+  });
+  document.getElementById('granularitySelector').addEventListener('change', function() {
+      currentGranularity = this.value;
+      finesChart.data.labels = finesDataByGranularity[currentGranularity];
+      finesChart.data.datasets[0].data = finesAmountByGranularity[currentGranularity];
+      finesChart.update();
+  });
+</script>
+{% endblock %}

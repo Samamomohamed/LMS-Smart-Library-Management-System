@@ -1,0 +1,470 @@
+{% extends "staff/base.html" %} {% block title %}Issue/Return Books{% endblock
+%} {% block content %}
+<div class="container py-4" style="max-width: 1100px">
+  <h2 class="mb-4 fw-bold">Issue/Return Books</h2>
+  <!-- Forms stacked vertically -->
+  <div class="row g-4 mb-4">
+    <div class="col-12">
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white border-bottom-0">
+          <h5 class="mb-0 fw-bold text-dark">Issue Book</h5>
+        </div>
+        <div class="card-body">
+          <form id="issueBookForm">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="issueUser" class="form-label">User</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="issueUser"
+                  name="issueUser"
+                  placeholder="Search by name or ID"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="col-md-6">
+                <label for="issueBook" class="form-label">Book</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="issueBook"
+                  name="issueBook"
+                  placeholder="Search by title or ISBN"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="col-md-6">
+                <label for="dueDate" class="form-label">Due Date</label>
+                <input
+                  type="date"
+                  class="form-control"
+                  id="dueDate"
+                  name="dueDate"
+                />
+                <small class="text-muted"
+                  >Auto-calculated based on policy</small
+                >
+              </div>
+              <div class="col-md-6 d-flex align-items-end">
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-md"
+                  style="width: fit-content; min-width: 120px"
+                >
+                  Confirm Issue
+                </button>
+              </div>
+            </div>
+          </form>
+          <div id="issueConfirmMsg"></div>
+        </div>
+      </div>
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white border-bottom-0">
+          <h5 class="mb-0 fw-bold text-dark">Return Book</h5>
+        </div>
+        <div class="card-body">
+          <form id="returnBookForm">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label for="returnUser" class="form-label">User</label>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="returnUser"
+                  name="returnUser"
+                  placeholder="Search by name or ID"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="col-md-4">
+                <label for="borrowedBooks" class="form-label"
+                  >Borrowed Books</label
+                >
+                <select
+                  class="form-select"
+                  id="borrowedBooks"
+                  name="borrowedBooks"
+                >
+                  <option value="">Select a book</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label for="fineAmount" class="form-label"
+                  >Fine (if overdue)</label
+                >
+                <input
+                  type="text"
+                  class="form-control"
+                  id="fineAmount"
+                  name="fineAmount"
+                  readonly
+                />
+              </div>
+              <div class="col-md-2 d-flex align-items-end">
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-md"
+                  style="width: fit-content; min-width: 120px"
+                >
+                  Confirm Return
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Section divider -->
+  <hr class="my-4" />
+  <!-- Tables side by side -->
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-light border-bottom-0">
+          <h5 class="mb-0 fw-bold text-dark">Books Issued Today</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>User</th>
+                  <th>Book</th>
+                  <th>Due Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for loan in books_issued_today %}
+                <tr>
+                  <td>{{ loan.user.first_name }} {{ loan.user.last_name }}</td>
+                  <td>
+                    {{ loan.copy.book.title if loan.copy and loan.copy.book else
+                    'Unknown' }}
+                  </td>
+                  <td>
+                    {{ loan.due_date.strftime('%Y-%m-%d') if loan.due_date else
+                    '' }}
+                  </td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="3" class="text-center text-muted">
+                    No books issued today.
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-light border-bottom-0">
+          <h5 class="mb-0 fw-bold text-dark">Overdue Books</h5>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>User</th>
+                  <th>Book</th>
+                  <th>Due Date</th>
+                  <th>Days Overdue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for loan in overdue_books %}
+                <tr>
+                  <td>{{ loan.user.first_name }} {{ loan.user.last_name }}</td>
+                  <td>
+                    {{ loan.copy.book.title if loan.copy and loan.copy.book else
+                    'Unknown' }}
+                  </td>
+                  <td>
+                    {{ loan.due_date.strftime('%Y-%m-%d') if loan.due_date else
+                    '' }}
+                  </td>
+                  <td>
+                    {{ (today - loan.due_date.date()).days if loan.due_date else
+                    '' }}
+                  </td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="4" class="text-center text-muted">
+                    No overdue books.
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div
+  aria-live="polite"
+  aria-atomic="true"
+  class="position-fixed top-0 end-0 p-3"
+  style="z-index: 1080"
+>
+  <div
+    id="staffToast"
+    class="toast align-items-center text-bg-primary border-0"
+    role="alert"
+    aria-live="assertive"
+    aria-atomic="true"
+  >
+    <div class="d-flex">
+      <div class="toast-body" id="staffToastBody">
+        <!-- Message will be inserted here -->
+      </div>
+      <button
+        type="button"
+        class="btn-close btn-close-white me-2 m-auto"
+        data-bs-dismiss="toast"
+        aria-label="Close"
+      ></button>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  console.log("Staff issue JS loaded");
+  let selectedUserId = null;
+  let selectedBookId = null;
+  let selectedLoanId = null;
+  let lateReturnFee = 1; // default
+  let maxFineAmount = null;
+
+  function showToast(message, type = "primary") {
+    const toastEl = document.getElementById("staffToast");
+    const toastBody = document.getElementById("staffToastBody");
+    toastBody.textContent = message;
+    toastEl.className = `toast align-items-center text-bg-${type} border-0`;
+    const toast = new bootstrap.Toast(toastEl);
+    toast.show();
+  }
+
+  // --- Autocomplete for User (Issue & Return) ---
+  document.getElementById("issueUser").addEventListener("input", function () {
+    const q = this.value;
+    fetch(`/api/search_user?q=${encodeURIComponent(q)}`)
+      .then((res) => res.json())
+      .then((users) => {
+        if (users.length > 0) {
+          selectedUserId = users[0].user_id;
+        }
+      });
+  });
+  document.getElementById("returnUser").addEventListener("input", function () {
+    const q = this.value;
+    console.log("Searching for user:", q);
+    fetch(`/api/search_user?q=${encodeURIComponent(q)}`)
+      .then((res) => res.json())
+      .then((users) => {
+        console.log("Search results:", users);
+        if (users.length > 0) {
+          selectedUserId = users[0].user_id;
+          console.log("Selected user ID:", selectedUserId);
+          // Populate borrowed books dropdown
+          fetch(`/api/user_active_loans?user_id=${selectedUserId}`)
+            .then((res) => res.json())
+            .then((loans) => {
+              console.log("Active loans:", loans);
+              const dropdown = document.getElementById("borrowedBooks");
+              dropdown.innerHTML = '<option value="">Select a book</option>';
+              loans.forEach((loan) => {
+                dropdown.innerHTML += `<option value="${loan.loan_id}" data-due="${loan.due_date}">${loan.book_title} (Due: ${loan.due_date})</option>`;
+              });
+            })
+            .catch(error => {
+              console.error("Error fetching active loans:", error);
+            });
+        }
+      })
+      .catch(error => {
+        console.error("Error searching for user:", error);
+      });
+  });
+
+  // --- Autocomplete for Book (Issue) ---
+  document.getElementById("issueBook").addEventListener("input", function () {
+    const q = this.value;
+    fetch(`/api/search_book?q=${encodeURIComponent(q)}`)
+      .then((res) => res.json())
+      .then((books) => {
+        if (books.length > 0) {
+          selectedBookId = books[0].book_id;
+          // Auto-calculate due date (e.g., 14 days from today)
+          const dueDateInput = document.getElementById("dueDate");
+          const today = new Date();
+          today.setDate(today.getDate() + 14);
+          dueDateInput.value = today.toISOString().split("T")[0];
+        }
+      });
+  });
+
+  // --- Show Fine if Overdue (Return) ---
+  fetch("/api/fine_rules")
+    .then((res) => res.json())
+    .then((data) => {
+      if (data.late_return_fee)
+        lateReturnFee = parseFloat(data.late_return_fee);
+      if (data.max_fine_amount)
+        maxFineAmount = parseFloat(data.max_fine_amount);
+    });
+  document
+    .getElementById("borrowedBooks")
+    .addEventListener("change", function () {
+      selectedLoanId = this.value;
+      const dueDate = this.options[this.selectedIndex].getAttribute("data-due");
+      if (dueDate) {
+        const now = new Date();
+        const due = new Date(dueDate);
+        let fine = 0;
+        if (now > due) {
+          const daysOverdue = Math.ceil((now - due) / (1000 * 60 * 60 * 24));
+          fine = daysOverdue * lateReturnFee;
+          if (maxFineAmount !== null && fine > maxFineAmount)
+            fine = maxFineAmount;
+          document.getElementById("fineAmount").value = fine.toFixed(2);
+        } else {
+          document.getElementById("fineAmount").value = "";
+        }
+      }
+    });
+
+  // --- Confirm Issue ---
+  document.getElementById("issueBookForm").onsubmit = async function (e) {
+    e.preventDefault();
+    const userInput = document.getElementById("issueUser").value.trim();
+    const bookInput = document.getElementById("issueBook").value.trim();
+    const dueDate = document.getElementById("dueDate").value;
+
+    // Always fetch user and book by input value to get correct IDs
+    let userId = null;
+    let bookId = null;
+    if (userInput) {
+      const users = await fetch(
+        `/api/search_user?q=${encodeURIComponent(userInput)}`
+      ).then((res) => res.json());
+      if (users.length > 0) {
+        userId = users[0].user_id;
+      } else {
+        showToast("User not found.", "danger");
+        return;
+      }
+    }
+    if (bookInput) {
+      const books = await fetch(
+        `/api/search_book?q=${encodeURIComponent(bookInput)}`
+      ).then((res) => res.json());
+      if (books.length > 0) {
+        bookId = books[0].book_id;
+      } else {
+        showToast("Book not found.", "danger");
+        return;
+      }
+    }
+    submitIssueBook(userId, bookId, dueDate, userInput, bookInput);
+  };
+
+  function submitIssueBook(userId, bookId, dueDate, userInput, bookInput) {
+    if (!userId && !userInput) {
+      showToast("Please fill all fields.", "danger");
+      return;
+    }
+    if (!bookId && !bookInput) {
+      showToast("Please fill all fields.", "danger");
+      return;
+    }
+    if (!dueDate) {
+      showToast("Please fill all fields.", "danger");
+      return;
+    }
+    // Build payload for robust backend
+    let payload = {
+      user_id: userId,
+      user_email: userInput && userInput.includes("@") ? userInput : undefined,
+      book_id: bookId,
+      book_title: bookInput,
+      book_isbn:
+        bookInput && /^[0-9Xx-]+$/.test(bookInput) ? bookInput : undefined,
+      due_date: dueDate,
+    };
+    // Remove undefined fields
+    Object.keys(payload).forEach(
+      (k) => payload[k] === undefined && delete payload[k]
+    );
+    fetch("/staff/issue-book", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        const msgDiv = document.getElementById("issueConfirmMsg");
+        if (data.success) {
+          showToast(data.message || "Book issued successfully!", "success");
+          msgDiv.textContent = data.message || "Book issued successfully!";
+          msgDiv.className = "alert alert-success mt-2";
+          document.getElementById("issueBookForm").reset();
+          selectedUserId = null;
+          selectedBookId = null;
+          document.getElementById("dueDate").value = "";
+        } else {
+          showToast(data.message || "Unknown error", "danger");
+          msgDiv.textContent = data.message || "Unknown error";
+          msgDiv.className = "alert alert-danger mt-2";
+        }
+      })
+      .catch((err) => {
+        const msgDiv = document.getElementById("issueConfirmMsg");
+        showToast(
+          "Network or server error. See console for details.",
+          "danger"
+        );
+        msgDiv.textContent =
+          "Network or server error. See console for details.";
+        msgDiv.className = "alert alert-danger mt-2";
+        console.error("Fetch error:", err);
+      });
+  }
+
+  // --- Confirm Return ---
+  document.getElementById("returnBookForm").onsubmit = function (e) {
+    e.preventDefault();
+    if (!selectedLoanId) {
+      showToast("Please select a borrowed book.", "danger");
+      return;
+    }
+    fetch("/staff/return-book", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        loan_id: selectedLoanId,
+      }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        showToast(
+          data.message + (data.fine ? ` Fine: $${data.fine}` : ""),
+          data.success ? "success" : "danger"
+        );
+        document.getElementById("returnBookForm").reset();
+        selectedLoanId = null;
+        document.getElementById("fineAmount").value = "";
+        location.reload();
+      });
+  };
+</script>
+{% endblock %}

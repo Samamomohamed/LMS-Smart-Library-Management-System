@@ -1,0 +1,43 @@
+{% extends "admin/base.html" %} {% block title %}System Logs{% endblock %} {%
+block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2>System Logs</h2>
+  </div>
+</div>
+<div class="card">
+  <div class="card-header">
+    <h5 class="card-title mb-0">Audit Log</h5>
+  </div>
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-hover">
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Action</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td>{{ log.user.username if log.user else '' }}</td>
+            <td>
+              {{ log.user.role.role_name if log.user and log.user.role else ''
+              }}
+            </td>
+            <td>{{ log.action }}</td>
+            <td>
+              {{ log.action_time.strftime('%Y-%m-%d %H:%M:%S') if
+              log.action_time else '' }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,278 @@
+{% extends "staff/base.html" %} {% block title %}Dashboard{% endblock %} {%
+block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2 class="mb-4">Staff Dashboard</h2>
+  </div>
+</div>
+<!-- Summary Cards -->
+<div class="row">
+  <div class="col-md-3">
+    <div class="card stat-card bg-primary text-white">
+      <div class="card-body">
+        <i class="fas fa-book-reader"></i>
+        <div class="stat-value">{{ books_issued_today }}</div>
+        <div class="stat-label">Books Issued Today</div>
+        <a href="{{ url_for('staff_issue_return') }}" class="text-white"
+          >View Log <i class="fas fa-arrow-right"></i
+        ></a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card bg-danger text-white">
+      <div class="card-body">
+        <i class="fas fa-exclamation-circle"></i>
+        <div class="stat-value">{{ overdue_books }}</div>
+        <div class="stat-label">Overdue Books</div>
+        <a href="{{ url_for('staff_issue_return') }}" class="text-white"
+          >View List <i class="fas fa-arrow-right"></i
+        ></a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card bg-warning text-white">
+      <div class="card-body">
+        <i class="fas fa-clock"></i>
+        <div class="stat-value">{{ pending_reservations }}</div>
+        <div class="stat-label">Pending Reservations</div>
+        <a href="{{ url_for('staff_reservations') }}" class="text-white"
+          >View Queue <i class="fas fa-arrow-right"></i
+        ></a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card bg-info text-white">
+      <div class="card-body">
+        <i class="fas fa-dollar-sign"></i>
+        <div class="stat-value">${{ unpaid_fines_total }}</div>
+        <div class="stat-label">Unpaid Fines</div>
+        <a href="{{ url_for('staff_fines') }}" class="text-white"
+          >View Report <i class="fas fa-arrow-right"></i
+        ></a>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Quick Actions Bar -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="mb-0">Quick Actions</h5>
+      </div>
+      <div class="card-body">
+        <div class="row">
+          <div class="col-md-3">
+            <a
+              href="{{ url_for('staff_issue_return') }}"
+              class="btn btn-primary w-100 mb-3"
+            >
+              <i class="fas fa-plus-circle"></i> Issue a Book
+            </a>
+          </div>
+          <div class="col-md-3">
+            <a
+              href="{{ url_for('staff_issue_return') }}"
+              class="btn btn-success w-100 mb-3"
+            >
+              <i class="fas fa-undo"></i> Process Return
+            </a>
+          </div>
+          <div class="col-md-3">
+            <a
+              href="{{ url_for('staff_inventory') }}"
+              class="btn btn-info w-100 mb-3"
+            >
+              <i class="fas fa-book"></i> Add New Book
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Activity Feed -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card">
+      <div
+        class="card-header d-flex justify-content-between align-items-center"
+      >
+        <h5 class="mb-0">Recent Activity</h5>
+        <button
+          class="btn btn-sm btn-outline-primary"
+          onclick="refreshActivity()"
+        >
+          <i class="fas fa-sync"></i> Refresh
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="activity-feed" id="activityFeed">
+          {% for activity in recent_activities %}
+          <div class="activity-item">
+            <div class="activity-icon">
+              <i class="fas fa-history"></i>
+            </div>
+            <div class="activity-content">
+              <p class="mb-0">{{ activity.message }}</p>
+              <small class="text-muted">{{ activity.timestamp }}</small>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Floating Action Button -->
+<!-- <button class="btn btn-primary btn-floating" onclick="showQuickActions()">
+  <i class="fas fa-plus"></i>
+</button> -->
+
+<!-- Quick Actions Modal -->
+<div class="modal fade" id="quickActionsModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Quick Actions</h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <div class="list-group">
+          <a
+            href="{{ url_for('staff_issue_return') }}"
+            class="list-group-item list-group-item-action"
+          >
+            <i class="fas fa-plus-circle"></i> Issue a Book
+          </a>
+          <a
+            href="{{ url_for('staff_issue_return') }}"
+            class="list-group-item list-group-item-action"
+          >
+            <i class="fas fa-undo"></i> Process Return
+          </a>
+          <a
+            href="{{ url_for('staff_inventory') }}"
+            class="list-group-item list-group-item-action"
+          >
+            <i class="fas fa-book"></i> Add New Book
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %} {% block extra_js %}
+<script>
+  function showQuickActions() {
+    new bootstrap.Modal(document.getElementById("quickActionsModal")).show();
+  }
+
+  function refreshActivity() {
+    fetch("/staff/activity-feed")
+      .then((response) => response.json())
+      .then((data) => {
+        const feed = document.getElementById("activityFeed");
+        feed.innerHTML = data.activities
+          .map(
+            (activity) => `
+        <div class="activity-item">
+          <div class="activity-icon">
+            <i class="fas fa-history"></i>
+          </div>
+          <div class="activity-content">
+            <p class="mb-0">${activity.message}</p>
+            <small class="text-muted">${activity.timestamp}</small>
+          </div>
+        </div>
+      `
+          )
+          .join("");
+      });
+  }
+
+  // Auto-refresh activity feed every 30 seconds
+  setInterval(refreshActivity, 30000);
+</script>
+{% endblock %} {% block extra_css %}
+<style>
+  .stat-card {
+    transition: transform 0.2s;
+    cursor: pointer;
+  }
+
+  .stat-card:hover {
+    transform: translateY(-5px);
+  }
+
+  .activity-feed {
+    max-height: 400px;
+    overflow-y: auto;
+    background: #f8f9fa;
+    padding: 12px;
+    border-radius: 8px;
+  }
+
+  .activity-item {
+    display: flex;
+    align-items: flex-start;
+    padding: 12px 0;
+    border-bottom: 1px solid #e9ecef;
+    background: #fff;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+
+  .activity-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 12px;
+    color: #fff;
+    background: #007bff;
+    font-size: 1.1rem;
+  }
+
+  .activity-content {
+    flex: 1;
+  }
+
+  .activity-content p {
+    margin-bottom: 2px;
+    font-weight: 500;
+  }
+
+  .activity-content small {
+    color: #6c757d;
+  }
+
+  .btn-floating {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    z-index: 1000;
+  }
+</style>
+{% endblock %}

@@ -1,0 +1,230 @@
+{% extends "user/base.html" %} {% block title %}Dashboard{% endblock %} {% block
+content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2 class="mb-4">User Dashboard</h2>
+  </div>
+</div>
+<!-- Summary Cards -->
+<div class="row">
+  <div class="col-md-3">
+    <div class="card stat-card bg-primary text-white h-100">
+      <div
+        class="card-body d-flex flex-column align-items-center justify-content-center"
+      >
+        <i class="fas fa-book fa-2x mb-2"></i>
+        <div class="stat-value display-4">{{ num_active_loans }}</div>
+        <div class="stat-label mb-2">Active Loans</div>
+        <a
+          href="{{ url_for('user_loans') }}"
+          class="btn btn-light btn-sm mt-auto"
+          >View My Loans</a
+        >
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card bg-warning text-white h-100">
+      <div
+        class="card-body d-flex flex-column align-items-center justify-content-center"
+      >
+        <i class="fas fa-bookmark fa-2x mb-2"></i>
+        <div class="stat-value display-4">{{ num_pending_reservations }}</div>
+        <div class="stat-label mb-2">Pending Reservations</div>
+        <a
+          href="{{ url_for('user_reservations') }}"
+          class="btn btn-light btn-sm mt-auto"
+          >View Reservations</a
+        >
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card bg-danger text-white h-100">
+      <div
+        class="card-body d-flex flex-column align-items-center justify-content-center"
+      >
+        <i class="fas fa-exclamation-circle fa-2x mb-2"></i>
+        <div class="stat-value display-4">{{ num_overdue }}</div>
+        <div class="stat-label mb-2">Overdue Books</div>
+        <a
+          href="{{ url_for('user_loans') }}?status=overdue"
+          class="btn btn-light btn-sm mt-auto {% if num_overdue == 0 %}disabled{% endif %}"
+          >View Overdue</a
+        >
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card bg-info text-white h-100">
+      <div
+        class="card-body d-flex flex-column align-items-center justify-content-center"
+      >
+        <i class="fas fa-money-bill fa-2x mb-2"></i>
+        <div class="stat-value display-4">${{ total_fines }}</div>
+        <div class="stat-label mb-2">Total Fines</div>
+        <a
+          href="{{ url_for('user_fines') }}"
+          class="btn btn-light btn-sm mt-auto"
+          >Pay Now</a
+        >
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Recent Activity Feed -->
+<div class="row mt-4">
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header"><h5 class="mb-0">Recent Activity</h5></div>
+      <div class="card-body">
+        <ul class="list-group">
+          {% for activity in recent_actions %}
+          <li class="list-group-item">{{ activity }}</li>
+          {% else %}
+          <li class="list-group-item">No recent activity found.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+  <!-- Quick Actions -->
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-header"><h5 class="mb-0">Quick Actions</h5></div>
+      <div class="card-body d-grid gap-2">
+        <a href="{{ url_for('user_search') }}" class="btn btn-primary mb-2">
+          <i class="fas fa-search"></i> Search Books
+        </a>
+        <button
+          class="btn btn-success"
+          data-bs-toggle="modal"
+          data-bs-target="#renewLoanModal"
+          {%
+          if
+          not
+          eligible_for_renewal
+          %}disabled{%
+          endif
+          %}
+        >
+          <i class="fas fa-sync-alt"></i> Renew a Loan
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Recommended for You -->
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header"><h5 class="mb-0">Recommended for You</h5></div>
+      <div class="card-body">
+        <div class="row">
+          {% for book in recommended_books %}
+          <div class="col-md-3 mb-3">
+            <div class="card h-100">
+              <img
+              src="{{ url_for('static', filename=book.cover.replace('static/', '')) }}"
+              class="card-img-top"
+                alt="Book Cover"
+              />
+              <div class="card-body">
+                <h6 class="card-title">{{ book.title }}</h6>
+                <p class="card-text">{{ book.author }}</p>
+                <a
+                  href="{{ url_for('user_book_details', book_id=book.id) }}"
+                  class="btn btn-outline-primary w-100"
+                  >View Details</a
+                >
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Renew Loan Modal -->
+<div
+  class="modal fade"
+  id="renewLoanModal"
+  tabindex="-1"
+  aria-labelledby="renewLoanModalLabel"
+  aria-hidden="true"
+>
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('user_loans') }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="renewLoanModalLabel">Renew a Loan</h5>
+          <button
+            type="button"
+            class="btn-close"
+            data-bs-dismiss="modal"
+            aria-label="Close"
+          ></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="loanSelect" class="form-label">Select Loan</label>
+            <select class="form-select" id="loanSelect" name="loan_id">
+              {% for loan in renewable_loans %}
+              <option value="{{ loan.loan_id }}">
+                {{ loan.book_title }} (Due: {{ loan.due_date }})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label for="renewReason" class="form-label"
+              >Reason for Renewal</label
+            >
+            <select class="form-select" id="renewReason" name="reason">
+              <option>Need more time</option>
+              <option>Research extension</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            data-bs-dismiss="modal"
+          >
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary">Confirm Renewal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  function updateDashboardStats() {
+    fetch("/api/user/dashboard_stats")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.num_active_loans !== undefined) {
+          document.querySelector(
+            ".stat-card.bg-primary .stat-value"
+          ).textContent = data.num_active_loans;
+          document.querySelector(
+            ".stat-card.bg-warning .stat-value"
+          ).textContent = data.num_pending_reservations;
+          document.querySelector(
+            ".stat-card.bg-danger .stat-value"
+          ).textContent = data.num_overdue;
+          document.querySelector(".stat-card.bg-info .stat-value").textContent =
+            "$" + data.total_fines;
+        }
+      });
+  }
+  setInterval(updateDashboardStats, 10000); // Update every 10 seconds
+  // Optionally, update on page load
+  updateDashboardStats();
+</script>
+{% endblock %}

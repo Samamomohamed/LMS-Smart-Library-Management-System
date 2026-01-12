@@ -1,0 +1,327 @@
+{% extends "admin/base.html" %} {% block title %}Reports & Analytics{% endblock
+%} {% block content %}
+<div class="row mb-4">
+  <div class="col-12 d-flex justify-content-between align-items-center">
+    <h2>Reports & Analytics</h2>
+    <div class="d-flex gap-2">
+      <select class="form-select" id="reportType">
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly</option>
+        <option value="monthly">Monthly</option>
+        <option value="yearly">Yearly</option>
+      </select>
+      <button class="btn btn-outline-primary" onclick="exportReport()">
+        <i class="fas fa-download"></i> Export Report
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row mb-4">
+  <div class="col-md-3">
+    <div class="card bg-primary text-white">
+      <div class="card-body">
+        <h6 class="card-title">Total Books</h6>
+        <h3 class="mb-0">{{ total_books }}</h3>
+        <small>Across all categories</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card bg-success text-white">
+      <div class="card-body">
+        <h6 class="card-title">Active Loans</h6>
+        <h3 class="mb-0">{{ active_loans }}</h3>
+        <small>Currently borrowed</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card bg-warning text-white">
+      <div class="card-body">
+        <h6 class="card-title">Overdue Books</h6>
+        <h3 class="mb-0">{{ overdue_books }}</h3>
+        <small>Past due date</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card bg-info text-white">
+      <div class="card-body">
+        <h6 class="card-title">Total Users</h6>
+        <h3 class="mb-0">{{ total_users }}</h3>
+        <small>Registered members</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row mb-4">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Most Borrowed Books</h5>
+      </div>
+      <div class="card-body">
+        <canvas id="borrowedBooksChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Books by Category</h5>
+      </div>
+      <div class="card-body">
+        <canvas id="categoryDistributionChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row mb-4">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Borrowing Trends</h5>
+        <select id="borrowingGranularitySelector" class="form-select w-auto">
+          <option value="hour">Hour</option>
+          <option value="day" selected>Day</option>
+          <option value="week">Week</option>
+          <option value="month">Month</option>
+          <option value="year">Year</option>
+        </select>
+      </div>
+      <div class="card-body">
+        <canvas id="borrowingTrendsChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Fine Collection</h5>
+        <select id="fineCollectionGranularitySelector" class="form-select w-auto">
+          <option value="hour">Hour</option>
+          <option value="day" selected>Day</option>
+          <option value="week">Week</option>
+          <option value="month">Month</option>
+          <option value="year">Year</option>
+        </select>
+      </div>
+      <div class="card-body">
+        <canvas id="fineCollectionChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Detailed Statistics
+<div class="card">
+  <div class="card-header">
+    <h5 class="card-title mb-0">Detailed Statistics</h5>
+  </div>
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Total Books</th>
+            <th>Available</th>
+            <th>Borrowed</th>
+            <th>Overdue</th>
+            <th>Popularity</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for stat in category_stats %}
+          <tr>
+            <td>{{ stat.category }}</td>
+            <td>{{ stat.total_books }}</td>
+            <td>{{ stat.available }}</td>
+            <td>{{ stat.borrowed }}</td>
+            <td>{{ stat.overdue }}</td>
+            <td>
+              <div class="progress">
+                <div
+                  class="progress-bar"
+                  role="progressbar"
+                  style="width: {{ stat.popularity }}%"
+                  aria-valuenow="{{ stat.popularity }}"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                >
+                  {{ stat.popularity }}%
+                </div>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div> -->
+{% endblock %} {% block scripts %}
+<script>
+  // Most Borrowed Books Chart
+  const borrowedBooksCtx = document.getElementById('borrowedBooksChart').getContext('2d');
+  new Chart(borrowedBooksCtx, {
+      type: 'bar',
+      data: {
+          labels: {{ most_borrowed_labels|tojson }},
+          datasets: [{
+              label: 'Times Borrowed',
+              data: {{ most_borrowed_data|tojson }},
+              backgroundColor: 'rgba(54, 162, 235, 0.5)',
+              borderColor: 'rgba(54, 162, 235, 1)',
+              borderWidth: 1
+          }]
+      },
+      options: {
+          responsive: true,
+          scales: {
+              y: {
+                  beginAtZero: true
+              }
+          }
+      }
+  });
+
+  // Category Distribution Chart
+  const categoryDistributionCtx = document.getElementById('categoryDistributionChart').getContext('2d');
+  new Chart(categoryDistributionCtx, {
+      type: 'pie',
+      data: {
+          labels: {{ category_labels|tojson }},
+          datasets: [{
+              data: {{ category_data|tojson }},
+              backgroundColor: [
+                  'rgba(255, 99, 132, 0.5)',
+                  'rgba(54, 162, 235, 0.5)',
+                  'rgba(255, 206, 86, 0.5)',
+                  'rgba(75, 192, 192, 0.5)',
+                  'rgba(153, 102, 255, 0.5)'
+              ],
+              borderColor: [
+                  'rgba(255, 99, 132, 1)',
+                  'rgba(54, 162, 235, 1)',
+                  'rgba(255, 206, 86, 1)',
+                  'rgba(75, 192, 192, 1)',
+                  'rgba(153, 102, 255, 1)'
+              ],
+              borderWidth: 1
+          }]
+      },
+      options: {
+          responsive: true
+      }
+  });
+
+  // Borrowing Trends Chart with granularity
+  const borrowingDataByGranularity = {
+    "hour": {{ borrowing_trends_labels_hour|tojson }},
+    "day": {{ borrowing_trends_labels_day|tojson }},
+    "week": {{ borrowing_trends_labels_week|tojson }},
+    "month": {{ borrowing_trends_labels_month|tojson }},
+    "year": {{ borrowing_trends_labels_year|tojson }}
+  };
+  const borrowingCountByGranularity = {
+    "hour": {{ borrowing_trends_data_hour|tojson }},
+    "day": {{ borrowing_trends_data_day|tojson }},
+    "week": {{ borrowing_trends_data_week|tojson }},
+    "month": {{ borrowing_trends_data_month|tojson }},
+    "year": {{ borrowing_trends_data_year|tojson }}
+  };
+  let currentBorrowingGranularity = 'day';
+  const borrowingTrendsCtx = document.getElementById('borrowingTrendsChart').getContext('2d');
+  let borrowingTrendsChart = new Chart(borrowingTrendsCtx, {
+      type: 'line',
+      data: {
+          labels: borrowingDataByGranularity[currentBorrowingGranularity],
+          datasets: [{
+              label: 'Books Borrowed',
+              data: borrowingCountByGranularity[currentBorrowingGranularity],
+              borderColor: 'rgb(75, 192, 192)',
+              tension: 0.1
+          }]
+      },
+      options: {
+          responsive: true,
+          scales: {
+              y: {
+                  beginAtZero: true
+              }
+          }
+      }
+  });
+  document.getElementById('borrowingGranularitySelector').addEventListener('change', function() {
+      currentBorrowingGranularity = this.value;
+      borrowingTrendsChart.data.labels = borrowingDataByGranularity[currentBorrowingGranularity];
+      borrowingTrendsChart.data.datasets[0].data = borrowingCountByGranularity[currentBorrowingGranularity];
+      borrowingTrendsChart.update();
+  });
+
+  // Fine Collection Chart with granularity
+  const fineCollectionDataByGranularity = {
+    "hour": {{ fine_collection_labels_hour|tojson }},
+    "day": {{ fine_collection_labels_day|tojson }},
+    "week": {{ fine_collection_labels_week|tojson }},
+    "month": {{ fine_collection_labels_month|tojson }},
+    "year": {{ fine_collection_labels_year|tojson }}
+  };
+  const fineCollectionAmountByGranularity = {
+    "hour": {{ fine_collection_data_hour|tojson }},
+    "day": {{ fine_collection_data_day|tojson }},
+    "week": {{ fine_collection_data_week|tojson }},
+    "month": {{ fine_collection_data_month|tojson }},
+    "year": {{ fine_collection_data_year|tojson }}
+  };
+  let currentFineCollectionGranularity = 'day';
+  const fineCollectionCtx = document.getElementById('fineCollectionChart').getContext('2d');
+  let fineCollectionChart = new Chart(fineCollectionCtx, {
+      type: 'bar',
+      data: {
+          labels: fineCollectionDataByGranularity[currentFineCollectionGranularity],
+          datasets: [{
+              label: 'Fines Collected ($)',
+              data: fineCollectionAmountByGranularity[currentFineCollectionGranularity],
+              backgroundColor: 'rgba(255, 159, 64, 0.5)',
+              borderColor: 'rgba(255, 159, 64, 1)',
+              borderWidth: 1
+          }]
+      },
+      options: {
+          responsive: true,
+          scales: {
+              y: {
+                  beginAtZero: true
+              }
+          }
+      }
+  });
+  document.getElementById('fineCollectionGranularitySelector').addEventListener('change', function() {
+      currentFineCollectionGranularity = this.value;
+      fineCollectionChart.data.labels = fineCollectionDataByGranularity[currentFineCollectionGranularity];
+      fineCollectionChart.data.datasets[0].data = fineCollectionAmountByGranularity[currentFineCollectionGranularity];
+      fineCollectionChart.update();
+  });
+
+  // Report Type Change
+  document.getElementById('reportType').addEventListener('change', function(e) {
+      const reportType = e.target.value;
+      // Here you would typically update the charts with new data based on the selected report type
+      console.log('Updating report type:', reportType);
+  });
+
+  // Export Report
+  function exportReport() {
+      const reportType = document.getElementById('reportType').value;
+      window.location.href = `/admin/export-report?type=${reportType}`;
+  }
+</script>
+{% endblock %}

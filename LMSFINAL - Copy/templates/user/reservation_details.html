@@ -1,0 +1,23 @@
+{% extends "user/base.html" %} {% block title %}Reservation Details{% endblock
+%} {% block content %}
+<div class="row mt-4">
+  <div class="col-md-4">
+    <img
+      src="https://covers.openlibrary.org/b/id/7222246-L.jpg"
+      class="img-fluid rounded"
+      alt="Book Cover"
+    />
+  </div>
+  <div class="col-md-8">
+    <h2>The Great Gatsby</h2>
+    <p><strong>Queue Position:</strong> You're #3 in line</p>
+    <p><strong>Expiry Date:</strong> 15 April 2024</p>
+    <button
+      class="btn btn-danger"
+      onclick="if(confirm('Are you sure you want to cancel this reservation?')){window.location.href='#';}"
+    >
+      Cancel Reservation
+    </button>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends "user/base.html" %} {% block title %}Book Details{% endblock %} {%
+block content %}
+<div class="row mt-4">
+  <div class="col-md-4">
+    <img
+      src="{{ url_for('static', filename=book.cover_image.replace('static/', '')) }}"
+      class="img-fluid rounded"
+      alt="Book Cover"
+    />
+  </div>
+  <div class="col-md-8">
+    <h2>{{ book.title }}</h2>
+    <p><strong>Author:</strong> {{ book.author }}</p>
+    <p><strong>ISBN:</strong> {{ book.isbn }}</p>
+    <p>
+      <strong>Category:</strong> {{ book.genre.name if book.genre else 'No
+      Category' }}
+    </p>
+    <p><strong>Description:</strong> {{ book.description }}</p>
+    <p>
+      <strong>Availability:</strong>
+      <span
+        class="badge bg-{{ 'success' if available_copies > 0 else 'secondary' }}"
+        >{{ 'Available' if available_copies > 0 else 'Unavailable' }}</span
+      >
+      <span class="badge bg-secondary ms-2"
+        >Copies: {{ available_copies }}/{{ total_copies }}</span
+      >
+    </p>
+    <p><strong>Available at:</strong> {{ book.location or 'N/A' }}</p>
+    <div class="d-flex gap-2 mt-3">
+      {% if available_copies > 0 %}
+      <button
+        class="btn btn-primary"
+        onclick="borrowBook({{ book.book_id }}, this)"
+      >
+        Borrow
+      </button>
+      {% else %}
+      <button
+        class="btn btn-warning"
+        id="reserveBtn"
+        onclick="reserveBook({{ book.book_id }}, this)"
+      >
+        Reserve
+      </button>
+      {% endif %}
+      <button
+        class="btn btn-outline-secondary"
+        id="wishlistBtn"
+        onclick="addToWishlist({{ book.book_id }}, this)"
+      >
+        Add to Wishlist
+      </button>
+    </div>
+  </div>
+</div>
+<script>
+  function borrowBook(bookId, btn) {
+    btn.disabled = true;
+    fetch(`/borrow/${bookId}`, { method: "POST" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          btn.textContent = "Borrowed!";
+          btn.classList.remove("btn-primary");
+          btn.classList.add("btn-success");
+        } else {
+          btn.disabled = false;
+          alert(data.message || "Could not borrow book.");
+        }
+      })
+      .catch(() => {
+        btn.disabled = false;
+        alert("Error borrowing book.");
+      });
+  }
+  function reserveBook(bookId, btn) {
+    btn.disabled = true;
+    fetch(`/reserve/${bookId}`, { method: "POST" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          btn.textContent = "Reserved!";
+          btn.classList.remove("btn-warning");
+          btn.classList.add("btn-success");
+        } else {
+          btn.disabled = false;
+          alert(data.message || "Could not reserve book.");
+        }
+      })
+      .catch(() => {
+        btn.disabled = false;
+        alert("Error reserving book.");
+      });
+  }
+  function addToWishlist(bookId, btn) {
+    btn.disabled = true;
+    fetch(`/user/wishlist/add/${bookId}`, { method: "POST" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          btn.textContent = "Wishlisted!";
+          btn.classList.remove("btn-outline-secondary");
+          btn.classList.add("btn-success");
+        } else {
+          btn.disabled = false;
+          alert(data.message || "Could not add to wishlist.");
+        }
+      })
+      .catch(() => {
+        btn.disabled = false;
+        alert("Error adding to wishlist.");
+      });
+  }
+</script>
+{% endblock %}

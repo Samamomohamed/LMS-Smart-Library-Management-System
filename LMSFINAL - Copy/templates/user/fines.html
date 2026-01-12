@@ -1,0 +1,204 @@
+{% extends "user/base.html" %} {% block title %}Fines & Payments{% endblock %}
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2>Fines & Payments</h2>
+  </div>
+</div>
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">Outstanding Fines</h5>
+    <div>
+      <label for="fineStatusFilter" class="form-label mb-0 me-2">Filter:</label>
+      <select id="fineStatusFilter" class="form-select form-select-sm d-inline-block w-auto">
+        <option value="all">All</option>
+        <option value="Unpaid">Unpaid</option>
+        <option value="Paid">Paid</option>
+        <option value="Waived">Waived</option>
+      </select>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-hover" id="finesTable">
+        <thead>
+          <tr>
+            <th>Book Title</th>
+            <th>Fine Amount</th>
+            <th>Due Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="finesTableBody">
+          {% for fine in fines %}
+          <tr data-status="{{ fine.status }}">
+            <td>{{ fine.book_title }}</td>
+            <td>${{ '%.2f'|format(fine.amount) }}</td>
+            <td>{{ fine.due_date }}</td>
+            <td>
+              <span class="badge bg-{% if fine.status == 'Unpaid' %}danger{% elif fine.status == 'Paid' %}success{% else %}secondary{% endif %}">{{ fine.status }}</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="mt-4">
+      <h4>Total Due: <span class="text-danger" id="totalDue">${{ '%.2f'|format(fines|selectattr('status', 'equalto', 'Unpaid')|map(attribute='amount')|sum) }}</span></h4>
+      <button
+        class="btn btn-primary"
+        data-bs-toggle="modal"
+        data-bs-target="#paymentModal"
+        id="payNowBtn"
+        {% if fines|selectattr('status', 'equalto', 'Unpaid')|list|length == 0 %}disabled{% endif %}
+      >
+        Pay Now
+      </button>
+    </div>
+  </div>
+</div>
+<!-- Success Alert -->
+<div id="paymentSuccess" class="alert alert-success mt-3" style="display: none">
+  Payment Successful!
+</div>
+<!-- Payment Modal -->
+<div
+  class="modal fade"
+  id="paymentModal"
+  tabindex="-1"
+  aria-labelledby="paymentModalLabel"
+  aria-hidden="true"
+>
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="paymentModalLabel">Pay Fines</h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+          aria-label="Close"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <form id="payFinesForm">
+          <div class="mb-3">
+            <label class="form-label">Select Fines to Pay</label>
+            <div id="payFinesList">
+              {% for fine in fines if fine.status == 'Unpaid' %}
+              <div class="form-check">
+                <input
+                  class="form-check-input pay-fine-checkbox"
+                  type="checkbox"
+                  value="{{ fine.fine_id }}"
+                  id="payFine{{ fine.fine_id }}"
+                />
+                <label class="form-check-label" for="payFine{{ fine.fine_id }}">
+                  {{ fine.book_title }} - ${{ '%.2f'|format(fine.amount) }}
+                  (Due: {{ fine.due_date }})
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Total to Pay</label>
+            <input
+              type="text"
+              class="form-control"
+              id="payFinesTotal"
+              readonly
+            />
+          </div>
+          <button type="submit" class="btn btn-success w-100">
+            Pay Selected Fines
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %} {{ super() }}
+<script>
+  // Calculate and update total when checkboxes change
+  function updatePayFinesTotal() {
+    let total = 0;
+    document.querySelectorAll(".pay-fine-checkbox").forEach((cb) => {
+      if (cb.checked) {
+        total += parseFloat(
+          cb
+            .closest(".form-check")
+            .querySelector("label")
+            .textContent.match(/\$(\d+\.\d{2})/)[1]
+        );
+      }
+    });
+    document.getElementById("payFinesTotal").value = total.toFixed(2);
+  }
+  document.addEventListener("change", function (e) {
+    if (e.target.classList.contains("pay-fine-checkbox")) {
+      updatePayFinesTotal();
+    }
+  });
+  // Handle payment form submit
+  document.getElementById("payFinesForm").onsubmit = function (e) {
+    e.preventDefault();
+    const fineIds = Array.from(
+      document.querySelectorAll(".pay-fine-checkbox:checked")
+    ).map((cb) => cb.value);
+    if (fineIds.length === 0) {
+      alert("Please select at least one fine to pay.");
+      return;
+    }
+    fetch("/user/pay-fines", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fine_ids: fineIds }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          document.getElementById("paymentSuccess").style.display = "";
+          setTimeout(() => location.reload(), 1500);
+        } else {
+          alert(data.message || "Payment failed.");
+        }
+      })
+      .catch(() => alert("Error processing payment."));
+  };
+  // Reset modal on open
+  document
+    .getElementById("paymentModal")
+    .addEventListener("show.bs.modal", function () {
+      document
+        .querySelectorAll(".pay-fine-checkbox")
+        .forEach((cb) => (cb.checked = false));
+      updatePayFinesTotal();
+    });
+  // Filter fines by status
+  document.getElementById('fineStatusFilter').addEventListener('change', function() {
+    const status = this.value;
+    document.querySelectorAll('#finesTableBody tr').forEach(row => {
+      if (status === 'all' || row.getAttribute('data-status') === status) {
+        row.style.display = '';
+      } else {
+        row.style.display = 'none';
+      }
+    });
+  });
+  // Update total due and Pay Now button on filter
+  document.getElementById('fineStatusFilter').addEventListener('change', function() {
+    const status = this.value;
+    let total = 0;
+    let unpaidCount = 0;
+    document.querySelectorAll('#finesTableBody tr').forEach(row => {
+      if ((status === 'all' || row.getAttribute('data-status') === status) && row.getAttribute('data-status') === 'Unpaid') {
+        total += parseFloat(row.children[1].textContent.replace('$',''));
+        unpaidCount++;
+      }
+    });
+    document.getElementById('totalDue').textContent = `$${total.toFixed(2)}`;
+    document.getElementById('payNowBtn').disabled = unpaidCount === 0;
+  });
+</script>
+{% endblock %}

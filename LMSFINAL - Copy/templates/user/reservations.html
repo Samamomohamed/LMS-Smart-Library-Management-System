@@ -1,0 +1,65 @@
+{% extends "user/base.html" %} {% block title %}Reservations{% endblock %} {%
+block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <h2>Reservations</h2>
+  </div>
+</div>
+<div class="row">
+  <div class="col-12">
+    <div class="card mb-4">
+      <div class="card-header"><h5 class="mb-0">My Reservations</h5></div>
+      <div class="card-body">
+        <ul class="list-group">
+          {% for reservation in reservations %}
+          <li
+            class="list-group-item d-flex justify-content-between align-items-center"
+          >
+            <div>
+              <strong
+                >{{ reservation.book.title if reservation.book else 'Unknown
+                Book' }}</strong
+              ><br />
+              <small
+                >Reserved: {{ reservation.reservation_date }} | Expires: {{
+                reservation.expiry_date }}</small
+              >
+            </div>
+            <span
+              class="badge bg-{{ 'warning' if reservation.status == 'pending' else 'success' }}"
+            >
+              {{ reservation.status|capitalize }}
+            </span>
+            <button
+              class="btn btn-sm btn-danger ms-2"
+              onclick="cancelReservation({{ reservation.reservation_id }}, this)"
+            >
+              Cancel Reservation
+            </button>
+          </li>
+          {% else %}
+          <li class="list-group-item">No reservations found.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  function cancelReservation(reservationId, btn) {
+    if (!confirm("Are you sure you want to cancel this reservation?")) return;
+    fetch(`/user/cancel-reservation/${reservationId}`, { method: "POST" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          // Remove the reservation from the list
+          btn.closest("li").remove();
+          alert("Reservation cancelled!");
+        } else {
+          alert(data.message || "Could not cancel reservation.");
+        }
+      })
+      .catch(() => alert("Error cancelling reservation."));
+  }
+</script>
+{% endblock %}
